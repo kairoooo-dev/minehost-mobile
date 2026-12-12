@@ -887,7 +887,7 @@ private fun PublicAccessCard(
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            "A tunnel that works behind carrier NAT. It needs no router change. Start the server, open the claim link in the console, then share the name.",
+            "Friends can join from any Wi-Fi, anywhere. They can use mobile data too. This is a tunnel, so your router needs no change and carrier NAT does not matter.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -918,13 +918,25 @@ private fun PublicAccessCard(
                     }
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Give this name to your friends. It works from any network, not only your Wi-Fi. The name works only while this server runs.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+            )
         } else if (playitClaim != null) {
             Spacer(Modifier.height(8.dp))
             Button(onClick = { onOpenUrl(playitClaim) }) {
                 Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Open claim link")
+                Text("Claim this server")
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Sign in at playit.gg and approve this server. The app shows the public name here when the server prints it.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+            )
         } else {
             Spacer(Modifier.height(8.dp))
             Button(onClick = onInstallPlayit, enabled = !playitBusy) {
@@ -939,12 +951,12 @@ private fun PublicAccessCard(
                     Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(if (playitInstalled) "Tunnel installed" else "Add a public name")
+                Text(if (playitInstalled) "Reinstall tunnel" else "Add a public name")
             }
             if (playitInstalled) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Restart the server. The console shows the claim link once the plugin loads.",
+                    "Restart the server. The console shows the claim link after about 30 seconds.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                 )

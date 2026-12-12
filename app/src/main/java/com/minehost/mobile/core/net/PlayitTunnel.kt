@@ -19,14 +19,18 @@ import java.io.File
  * server becomes reachable even when the phone sits behind carrier-grade NAT.
  * After a restart the server prints a claim link in its console. Once the link
  * is claimed, the console also prints a public name such as
- * `quiet-hill.joinmc.link`, and friends join with that name.
+ * `quiet-hill.joinmc.link`, and friends join with that name from any network.
+ * The player does not need to be on the same Wi-Fi.
  */
 object PlayitTunnel {
     private const val VERSIONS_URL = "https://api.modrinth.com/v2/project/playit-companion/version"
     private const val FILE_PREFIX = "playit_companion"
 
     private val claimRegex = Regex("""https://playit\.gg/claim/[A-Za-z0-9]+""")
-    private val addressRegex = Regex("""\b[a-z0-9][a-z0-9-]{1,40}\.(?:joinmc\.link|playit\.gg)\b""")
+    // The console may print the name with a port, for example
+    // "abc-def.joinmc.link:25565". Keep the port, because the tunnel port is
+    // not always 25565 and a player must type it to connect.
+    private val addressRegex = Regex("""\b[a-z0-9][a-z0-9-]{1,40}\.(?:joinmc\.link|playit\.gg)(?::\d{2,5})?\b""")
 
     /** The claim link printed once the plugin starts. */
     fun claimLink(line: String): String? = claimRegex.find(line)?.value
