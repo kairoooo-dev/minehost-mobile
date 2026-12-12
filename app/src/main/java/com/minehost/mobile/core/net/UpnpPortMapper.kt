@@ -113,22 +113,27 @@ class UpnpPortMapper(private val context: Context) {
 
     private suspend fun discoverInternal(): List<Gateway> {
         val locations = mutableListOf<String>()
+        val searchTargets = listOf(
+            "urn:schemas-upnp-org:device:InternetGatewayDevice:1",
+            "urn:schemas-upnp-org:device:InternetGatewayDevice:2",
+            "ssdp:all",
+        )
         runCatching {
             DatagramSocket().use { socket ->
                 socket.soTimeout = 900
-                val message = buildString {
-                    append("M-SEARCH * HTTP/1.1\r\n")
-                    append("HOST: 239.255.255.250:1900\r\n")
-                    append("MAN: \"ssdp:discover\"\r\n")
-                    append("MX: 2\r\n")
-                    append("ST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n")
-                    append("\r\n")
-                }.toByteArray()
                 val address = InetAddress.getByName("239.255.255.250")
-                repeat(2) {
-                    socket.send(DatagramPacket(message, message.size, address, 1900))
+                for (target in searchTargets) {
+                    val message = buildString {
+                        append("M-SEARCH * HTTP/1.1\r\n")
+                        append("HOST: 239.255.255.250:1900\r\n")
+                        append("MAN: \"ssdp:discover\"\r\n")
+                        append("MX: 2\r\n")
+                        append("ST: $target\r\n")
+                        append("\r\n")
+                    }.toByteArray()
+                    repeat(2) { socket.send(DatagramPacket(message, message.size, address, 1900)) }
                 }
-                val deadline = System.currentTimeMillis() + 3_000
+                val deadline = System.currentTimeMillis() + 4_000
                 val buffer = ByteArray(4096)
                 while (System.currentTimeMillis() < deadline) {
                     try {
@@ -137,7 +142,7 @@ class UpnpPortMapper(private val context: Context) {
                         val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
                         val location = Regex("(?im)^location:\\s*(\\S+)").find(text)?.groupValues?.get(1)
                         if (location != null && location !in locations) locations += location
-                        if (locations.size >= 4) break
+                        if (locations.size >= 6) break
                     } catch (_: SocketTimeoutException) {
                         break
                     }

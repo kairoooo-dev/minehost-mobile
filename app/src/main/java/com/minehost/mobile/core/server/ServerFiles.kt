@@ -77,13 +77,30 @@ class ServerFiles(private val root: File) {
 
     fun lanAddress(): String {
         return runCatching {
-            NetworkInterface.getNetworkInterfaces().toList()
+            val interfaces = NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.inetAddresses.toList() }
-                .filterIsInstance<Inet4Address>()
-                .firstOrNull { !it.isLoopbackAddress && it.isSiteLocalAddress }
-                ?.hostAddress
+            val sorted = interfaces.sortedByDescending { interfacePriority(it.name) }
+            for (iface in sorted) {
+                val ip = iface.inetAddresses.toList()
+                    .filterIsInstance<Inet4Address>()
+                    .firstOrNull { !it.isLoopbackAddress && it.isSiteLocalAddress }
+                    ?.hostAddress
+                if (ip != null) return@runCatching ip
+            }
+            null
         }.getOrNull() ?: "127.0.0.1"
+    }
+
+    private fun interfacePriority(name: String): Int {
+        val n = name.lowercase()
+        return when {
+            n.contains("wlan") || n.contains("wifi") || n.contains("wi-fi") -> 3
+            n.contains("eth") -> 2
+            n.startsWith("en") -> 2
+            n.contains("rmnet") || n.contains("ccmni") || n.contains("usb") ||
+                n.contains("tun") || n.contains("ppp") || n.contains("vpn") -> 0
+            else -> 1
+        }
     }
 
     fun directorySize(dir: File): Long {

@@ -276,6 +276,7 @@ fun ServerDashboardScreen(
                     runtime = runtime,
                     status = status,
                     busy = busy,
+                    address = viewModel.address(entity.port),
                     onStart = viewModel::start,
                     onStop = viewModel::stop,
                     onRestart = viewModel::restart,
@@ -480,6 +481,7 @@ private fun StatusHero(
     runtime: RuntimeSnapshot,
     status: ServerStatus,
     busy: Boolean,
+    address: String,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRestart: () -> Unit,
@@ -516,7 +518,7 @@ private fun StatusHero(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Join address", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            "${server.port} · ${server.maxPlayers} slots",
+                            address,
                             style = MaterialTheme.typography.bodyMedium,
                             fontFamily = FontFamily.Monospace,
                         )
