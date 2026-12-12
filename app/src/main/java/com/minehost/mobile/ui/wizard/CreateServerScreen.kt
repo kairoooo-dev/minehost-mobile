@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.minehost.mobile.ui.SoftwareMark
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -265,6 +266,8 @@ private fun SoftwareStep(state: WizardState, onSelect: (ServerSoftware) -> Unit)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        SoftwareMark(software = software, size = 34, corner = 11)
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             software.displayName,
                             style = MaterialTheme.typography.titleMedium,

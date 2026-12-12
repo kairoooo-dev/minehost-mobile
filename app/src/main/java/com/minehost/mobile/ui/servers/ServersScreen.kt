@@ -75,6 +75,11 @@ import com.minehost.mobile.ui.AppViewModelFactory
 import com.minehost.mobile.ui.GradientCard
 import com.minehost.mobile.ui.MetaPill
 import com.minehost.mobile.ui.ModernStatusPill
+import com.minehost.mobile.ui.PanelSurface
+import com.minehost.mobile.ui.SpecChip
+import com.minehost.mobile.ui.StatusRail
+import com.minehost.mobile.ui.SummaryStrip
+import com.minehost.mobile.ui.formatBytes
 import com.minehost.mobile.ui.PulseDot
 import com.minehost.mobile.ui.SoftwareMark
 import com.minehost.mobile.ui.formatUptime
@@ -200,12 +205,18 @@ fun ServersScreen(
                         EmptyServers(onCreate = onCreateServer)
                     }
                 } else {
-                    item(key = "count") {
-                        Text(
-                            text = "${servers.size} server${if (servers.size == 1) "" else "s"}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+                    item(key = "summary") {
+                        val running = servers.count { server ->
+                            server.status == ServerStatus.RUNNING ||
+                                (runtime.serverId == server.id && runtime.status == ServerStatus.RUNNING)
+                        }
+                        SummaryStrip(
+                            modifier = Modifier.padding(top = 4.dp),
+                            items = listOf(
+                                "Servers" to "${servers.size}",
+                                "Running" to "$running",
+                                "Total RAM" to formatBytes(servers.sumOf { it.ramMb.toLong() } * 1024L * 1024L),
+                            ),
                         )
                     }
                 }
@@ -428,133 +439,127 @@ private fun ServerCard(
     }
     val busy = status.isBusy || status == ServerStatus.INSTALLING
     val running = status == ServerStatus.RUNNING || status == ServerStatus.STARTING || status == ServerStatus.STOPPING
+    val accent = statusColor(status)
     var menuOpen by remember { mutableStateOf(false) }
 
-    Card(
+    PanelSurface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(24.dp),
-        border = hairlineBorder(),
+        accent = accent,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SoftwareMark(software = software, size = 48, corner = 16)
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        server.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "${software.displayName} ${server.mcVersion}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "Server actions")
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Console") },
-                            leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
-                            onClick = { menuOpen = false; onConsole() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Server settings") },
-                            leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                            onClick = { menuOpen = false; onClick() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete server") },
-                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-                            onClick = { menuOpen = false; onDelete() },
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MetaPill("Port ${server.port}")
-                MetaPill("${server.ramMb} MB")
-                if (server.maxPlayers > 0) {
-                    MetaPill("${server.maxPlayers} slots")
-                }
-            }
-
-            if (status == ServerStatus.INSTALLING) {
-                Spacer(Modifier.height(12.dp))
-                val progress = runtime?.installProgress
-                if (progress != null) {
-                    androidx.compose.material3.LinearProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Installing… ${(progress * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            runtime?.detail?.ifBlank { null } ?: "Preparing server files",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            if (runtime != null && runtime.detail.isNotBlank() && !running &&
-                status != ServerStatus.INSTALLING
-            ) {
-                Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusRail(color = accent)
+            Spacer(Modifier.width(10.dp))
+            SoftwareMark(software = software, size = 40, corner = 12)
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    runtime.detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = statusColor(status),
-                    maxLines = 2,
+                    server.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    SpecChip("${software.displayName} ${server.mcVersion}")
+                    SpecChip(":${server.port}")
+                    SpecChip("${server.ramMb} MB")
+                }
             }
-
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ModernStatusPill(status)
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onConsole) {
-                    Icon(
-                        Icons.Rounded.Terminal,
-                        contentDescription = "Open console",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Server actions")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Console") },
+                        leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
+                        onClick = { menuOpen = false; onConsole() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Server settings") },
+                        leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                        onClick = { menuOpen = false; onClick() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete server") },
+                        leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+                        onClick = { menuOpen = false; onDelete() },
                     )
                 }
-                if (status == ServerStatus.INSTALLING) {
+            }
+        }
+
+        if (status == ServerStatus.INSTALLING) {
+            Spacer(Modifier.height(10.dp))
+            val progress = runtime?.installProgress
+            if (progress != null) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(5.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Installing… ${(progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        runtime?.detail?.ifBlank { null } ?: "Preparing server files",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        if (runtime != null && runtime.detail.isNotBlank() && !running &&
+            status != ServerStatus.INSTALLING
+        ) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                runtime.detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = accent,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ModernStatusPill(status)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onConsole) {
+                Icon(
+                    Icons.Rounded.Terminal,
+                    contentDescription = "Open console",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            when {
+                status == ServerStatus.INSTALLING -> {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                } else if (running) {
+                }
+                running -> {
                     FilledTonalButton(onClick = onStop) {
                         Icon(Icons.Rounded.Square, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Stop")
                     }
-                } else {
+                }
+                else -> {
                     Button(onClick = onStart, enabled = !busy) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))

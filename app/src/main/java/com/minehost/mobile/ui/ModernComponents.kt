@@ -153,11 +153,10 @@ fun SoftwareMark(
             .border(1.dp, accent.copy(alpha = 0.35f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = software.displayName.take(1).uppercase(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = accent,
+        SoftwareGlyph(
+            software = software,
+            tint = accent,
+            modifier = Modifier.size((size * 0.6f).dp),
         )
     }
 }

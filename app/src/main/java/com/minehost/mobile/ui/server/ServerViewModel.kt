@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.minehost.mobile.AppContainer
 import com.minehost.mobile.core.db.ServerEntity
+import com.minehost.mobile.core.net.PlayitTunnel
 import com.minehost.mobile.core.net.PublicIp
 import com.minehost.mobile.core.server.ConsoleLine
 import com.minehost.mobile.core.server.RuntimeSnapshot
@@ -52,8 +53,28 @@ class ServerViewModel(
     private val _upnpMessage = MutableStateFlow<String?>(null)
     val upnpMessage: StateFlow<String?> = _upnpMessage.asStateFlow()
 
+    private val _playitBusy = MutableStateFlow(false)
+    val playitBusy: StateFlow<Boolean> = _playitBusy.asStateFlow()
+
     init {
         refreshPublicIp()
+    }
+
+    /** Installs the playit.gg tunnel plugin so the server gets a public name. */
+    fun installPlayit() {
+        val current = server.value ?: return
+        if (_playitBusy.value) return
+        viewModelScope.launch {
+            _playitBusy.value = true
+            runCatching { PlayitTunnel.install(container.files, current) }
+                .onSuccess {
+                    _message.value = "Playit tunnel installed. Start or restart the server, then open the claim link in the console."
+                }
+                .onFailure {
+                    _message.value = "Could not install the Playit tunnel: ${it.message ?: "unknown error"}"
+                }
+            _playitBusy.value = false
+        }
     }
 
     fun refreshPublicIp(force: Boolean = true) {

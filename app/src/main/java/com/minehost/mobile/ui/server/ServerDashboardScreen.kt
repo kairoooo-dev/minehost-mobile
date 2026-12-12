@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
@@ -76,6 +77,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -90,6 +93,7 @@ import com.minehost.mobile.AppContainer
 import com.minehost.mobile.core.db.ServerEntity
 import com.minehost.mobile.core.model.ServerSoftware
 import com.minehost.mobile.core.model.ServerStatus
+import com.minehost.mobile.core.net.PlayitTunnel
 import com.minehost.mobile.core.net.PublicIp
 import com.minehost.mobile.core.server.ConsoleLine
 import com.minehost.mobile.core.server.RuntimeSnapshot
@@ -97,6 +101,9 @@ import com.minehost.mobile.ui.AppViewModelFactory
 import com.minehost.mobile.ui.KeyValueRow
 import com.minehost.mobile.ui.SectionCard
 import com.minehost.mobile.ui.StatTile
+import com.minehost.mobile.ui.GaugeRing
+import com.minehost.mobile.ui.PanelHeader
+import com.minehost.mobile.ui.PanelSurface
 import com.minehost.mobile.ui.StatusBadge
 import com.minehost.mobile.ui.formatPercent
 import com.minehost.mobile.ui.formatRate
@@ -131,6 +138,14 @@ fun ServerDashboardScreen(
     val upnpBusy by viewModel.upnpBusy.collectAsStateWithLifecycle()
     val upnpMapped by viewModel.upnpMapped.collectAsStateWithLifecycle()
     val upnpMessage by viewModel.upnpMessage.collectAsStateWithLifecycle()
+    val playitBusy by viewModel.playitBusy.collectAsStateWithLifecycle()
+    val playitClaim = remember(logs) {
+        logs.asReversed().firstNotNullOfOrNull { PlayitTunnel.claimLink(it.text) }
+    }
+    val playitAddress = remember(logs) {
+        logs.asReversed().firstNotNullOfOrNull { PlayitTunnel.publicAddress(it.text) }
+    }
+    val playitInstalled = server?.let { PlayitTunnel.isInstalled(container.files, it) } == true
     val lanAddress = remember { container.files.lanAddress() }
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -311,6 +326,26 @@ fun ServerDashboardScreen(
                     onMap = viewModel::mapPublicPort,
                     onUnmap = viewModel::unmapPublicPort,
                     onDismissMessage = viewModel::clearUpnpMessage,
+                    playitBusy = playitBusy,
+                    playitInstalled = playitInstalled,
+                    playitClaim = playitClaim,
+                    playitAddress = playitAddress,
+                    onInstallPlayit = viewModel::installPlayit,
+                    onOpenUrl = { url ->
+                        if (url != null) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.onFailure {
+                                scope.launch { snackbar.showSnackbar("Could not open the link") }
+                            }
+                        }
+                    },
+                    onCopyPlayit = {
+                        if (playitAddress != null) {
+                            clipboard.setText(AnnotatedString(playitAddress))
+                            scope.launch { snackbar.showSnackbar("Public name copied") }
+                        }
+                    },
                     onCopy = {
                         val address = if (publicIp != null) "$publicIp:${entity.port}" else "$lanAddress:${entity.port}"
                         clipboard.setText(AnnotatedString(address))
@@ -546,6 +581,48 @@ private fun StatsGrid(server: ServerEntity, runtime: RuntimeSnapshot, status: Se
     val tpsText = stats.tps?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—"
     val memoryMax = if (stats.memoryMaxMb > 0) stats.memoryMaxMb else server.ramMb
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PanelSurface(modifier = Modifier.fillMaxWidth(), accent = statusColor(status)) {
+            PanelHeader(
+                icon = Icons.Rounded.Speed,
+                title = "Resources",
+                subtitle = if (active) "Live usage from this server" else "Start the server to see live usage",
+                tint = statusColor(status),
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GaugeRing(
+                    fraction = if (active) ((stats.tps ?: 20f) / 20f) else 0f,
+                    label = "TPS",
+                    value = if (active) tpsText else "—",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                GaugeRing(
+                    fraction = if (active && memoryMax > 0) stats.memoryUsedMb.toFloat() / memoryMax else 0f,
+                    label = "RAM",
+                    value = if (active) "${stats.memoryUsedMb}" else "—",
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+                GaugeRing(
+                    fraction = if (active) stats.cpuPercent / 100f else 0f,
+                    label = "CPU",
+                    value = if (active) formatPercent(stats.cpuPercent) else "—",
+                    tint = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            if (active) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Heap limit $memoryMax MB · ${formatUptime(stats.uptimeMs)} uptime",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(
                 icon = Icons.Rounded.Speed,
@@ -670,6 +747,13 @@ private fun PublicAccessCard(
     onMap: () -> Unit,
     onUnmap: () -> Unit,
     onDismissMessage: () -> Unit,
+    playitBusy: Boolean,
+    playitInstalled: Boolean,
+    playitClaim: String?,
+    playitAddress: String?,
+    onInstallPlayit: () -> Unit,
+    onOpenUrl: (String?) -> Unit,
+    onCopyPlayit: () -> Unit,
     onCopy: () -> Unit,
 ) {
     val cgnat = PublicIp.isCarrierGradeNat(publicIp)
@@ -793,6 +877,79 @@ private fun PublicAccessCard(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline,
         )
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Public name (playit.gg)",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "A tunnel that works behind carrier NAT. It needs no router change. Start the server, open the claim link in the console, then share the name.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (playitAddress != null) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                contentColor = MaterialTheme.colorScheme.primary,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        playitAddress,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IconButton(onClick = onCopyPlayit) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy public name", modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        } else if (playitClaim != null) {
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { onOpenUrl(playitClaim) }) {
+                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Open claim link")
+            }
+        } else {
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onInstallPlayit, enabled = !playitBusy) {
+                if (playitBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                } else {
+                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(if (playitInstalled) "Tunnel installed" else "Add a public name")
+            }
+            if (playitInstalled) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Restart the server. The console shows the claim link once the plugin loads.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+        }
     }
 }
 
