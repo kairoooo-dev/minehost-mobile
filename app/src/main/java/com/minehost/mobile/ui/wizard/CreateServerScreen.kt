@@ -73,7 +73,7 @@ import com.minehost.mobile.core.model.ServerSoftware
 import com.minehost.mobile.ui.AppViewModelFactory
 import com.minehost.mobile.ui.memoryWarning
 
-private val stepTitles = listOf("Software", "Minecraft version", "Build", "Configuration")
+private val stepTitles = listOf("Name and software", "Minecraft version", "Build", "Details")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,7 +92,7 @@ fun CreateServerScreen(
     }
 
     val canContinue = when (step) {
-        0 -> true
+        0 -> state.name.isNotBlank()
         1 -> state.selectedVersion != null
         2 -> state.selectedBuild != null
         else -> state.eula && state.name.isNotBlank() && !state.creating
@@ -167,6 +167,7 @@ fun CreateServerScreen(
                 when (step) {
                     0 -> SoftwareStep(
                         state = state,
+                        onName = viewModel::setName,
                         onSelect = viewModel::selectSoftware,
                     )
                     1 -> VersionStep(
@@ -183,7 +184,6 @@ fun CreateServerScreen(
                     else -> ConfigureStep(
                         state = state,
                         deviceRamMb = container.deviceRamMb,
-                        onName = viewModel::setName,
                         onPort = viewModel::setPort,
                         onRam = viewModel::setRam,
                         onMaxPlayers = viewModel::setMaxPlayers,
@@ -239,7 +239,11 @@ private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SoftwareStep(state: WizardState, onSelect: (ServerSoftware) -> Unit) {
+private fun SoftwareStep(
+    state: WizardState,
+    onName: (String) -> Unit,
+    onSelect: (ServerSoftware) -> Unit,
+) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
@@ -247,6 +251,26 @@ private fun SoftwareStep(state: WizardState, onSelect: (ServerSoftware) -> Unit)
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+            Column {
+                OutlinedTextField(
+                    value = state.name,
+                    onValueChange = onName,
+                    label = { Text("Server name") },
+                    placeholder = { Text("For example: My survival world") },
+                    supportingText = { Text("Friends see this name in the server list. You can change it later.") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Pick the server software below. Paper is a good choice for most players.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         items(ServerSoftware.entries.toList(), key = { it.key }) { software ->
             val selected = software == state.software
             Card(
@@ -441,7 +465,6 @@ private fun BuildStep(
 private fun ConfigureStep(
     state: WizardState,
     deviceRamMb: Int,
-    onName: (String) -> Unit,
     onPort: (Int) -> Unit,
     onRam: (Int) -> Unit,
     onMaxPlayers: (Int) -> Unit,
@@ -460,16 +483,6 @@ private fun ConfigureStep(
     ) {
         item {
             OutlinedTextField(
-                value = state.name,
-                onValueChange = onName,
-                label = { Text("Server name") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-            )
-        }
-        item {
-            OutlinedTextField(
                 value = portText,
                 onValueChange = { value ->
                     val digits = value.filter(Char::isDigit).take(5)
@@ -477,7 +490,7 @@ private fun ConfigureStep(
                     digits.toIntOrNull()?.let(onPort)
                 },
                 label = { Text("Server port") },
-                supportingText = { Text("Players join using your phone's Wi-Fi address and this port.") },
+                supportingText = { Text("Friends join with your address and this port. Keep 25565 unless another server already uses it.") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -581,6 +594,7 @@ private fun ConfigureStep(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text("Review", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
+                    ReviewLine("Name", state.name)
                     ReviewLine("Software", state.software.displayName)
                     ReviewLine("Minecraft", state.selectedVersion?.id.orEmpty())
                     ReviewLine("Build", state.selectedBuild?.label.orEmpty())
