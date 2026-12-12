@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MineHost Mobile</string>
+    <string name="notification_channel_name">Minecraft server</string>
+    <string name="notification_channel_description">Keeps your Minecraft server running in the background</string>
+</resources>

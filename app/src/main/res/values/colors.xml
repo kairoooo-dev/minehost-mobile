@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="minehost_green">#54D98C</color>
+    <color name="minehost_bg">#0B0F0D</color>
+    <color name="notification_accent">#54D98C</color>
+</resources>

@@ -1,0 +1,4 @@
+-keep class com.minehost.mobile.core.jvm.** { *; }
+-keep class com.minehost.mobile.core.launch.** { *; }
+-keep class com.minehost.mobile.service.** { *; }
+-keepattributes *Annotation*
