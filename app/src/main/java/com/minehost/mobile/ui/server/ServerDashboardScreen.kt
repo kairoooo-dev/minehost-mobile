@@ -775,12 +775,12 @@ private fun PublicAccessCard(
         publicIp == null -> "Could not detect a public address. Check the internet connection and retry."
         cgnat -> "This connection shares one public address with many carrier customers (100.64.0.0/10). Inbound port forwarding cannot work. Use a tunnel such as playit.gg or Tailscale, or ask your carrier for a public IPv4 address."
         !routable -> "The detected address is private, so there is no public address on this connection. Port forwarding will not make the server reachable from the internet."
-        else -> "The public address is $publicIp. Friends can join ${publicIp}:${server.port} once TCP port ${server.port} is forwarded to the phone at $lanAddress:${server.port}. UPnP can request that mapping automatically when your router supports it."
+        else -> "Your public address is $publicIp. Friends type ${publicIp}:${server.port} in Minecraft and they can join from any network, not only your Wi-Fi. First open TCP port ${server.port} on your router and send it to $lanAddress:${server.port}. The button below does this for you on most routers."
     }
 
     SectionCard(
-        title = "Public access",
-        subtitle = "Playing with friends over the internet",
+        title = "Join from anywhere",
+        subtitle = if (routable) "Friends use your public IP address" else "Your public IP address",
         trailing = {
             if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         },
@@ -846,7 +846,7 @@ private fun PublicAccessCard(
             OutlinedButton(onClick = onCopy) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (routable) "Copy public address" else "Copy LAN address")
+                Text(if (routable) "Copy join address" else "Copy LAN address")
             }
             TextButton(onClick = onRefresh, enabled = !loading) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -873,7 +873,7 @@ private fun PublicAccessCard(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "If your router has UPnP disabled, forward TCP ${server.port} manually. A VPN mesh such as Tailscale works without a public address.",
+            "Each server needs its own port. This server uses port ${server.port}. If UPnP is off, forward TCP ${server.port} to $lanAddress:${server.port} in your router. Keep the phone on that router's Wi-Fi while friends play.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline,
         )
@@ -881,7 +881,7 @@ private fun PublicAccessCard(
         HorizontalDivider()
         Spacer(Modifier.height(12.dp))
         Text(
-            "Public name (playit.gg)",
+            "No public IP? Use a free tunnel (playit.gg)",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
